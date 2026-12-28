@@ -1,0 +1,15 @@
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Database
+career_assistant.db
+
+# React
+frontend/node_modules/
+frontend/dist/
