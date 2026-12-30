@@ -26,3 +26,8 @@ class CareerToolsRequest(BaseModel):
 
 class InterviewRequest(BaseModel):
     target_role: str = Field(min_length=2)
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    history: list[dict] = Field(default_factory=list)
+    session_id: int | None = None

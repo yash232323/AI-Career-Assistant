@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException
 import json
 
-from models import CandidateRequest, CareerToolsRequest,InterviewRequest
+from models import CandidateRequest, CareerToolsRequest, InterviewRequest, ChatRequest
 from services import ask_gemini
 
 from database import (
@@ -10,7 +10,12 @@ from database import (
     save_recommendation,
     get_candidate,
     get_recommendations,
-    delete_candidate
+    delete_candidate,
+    create_chat_session,
+    save_chat_message,
+    get_chat_sessions,
+    get_chat_messages,
+    delete_chat_session
 )
 
 router = APIRouter()
@@ -174,4 +179,103 @@ def remove_candidate(candidate_id: int):
     return {
         "message": "Candidate deleted successfully",
         "candidate_id": candidate_id
+    }
+
+
+@router.post("/chat")
+def career_chat(data: ChatRequest):
+    conversation = []
+
+    for item in data.history[-10:]:
+        role = item.get("role")
+        content = item.get("content")
+
+        if role in ["user", "assistant"] and isinstance(content, str):
+            conversation.append(f"{role.capitalize()}: {content[:2000]}")
+
+    if data.session_id is not None:
+        session_id = data.session_id
+    else:
+        session_id = create_chat_session(data.message[:50])
+
+    save_chat_message(session_id, "user", data.message)
+
+    prompt = f"""
+    You are CareerAI, a friendly and professional AI career assistant.
+
+    Help users with career guidance, technology careers, learning roadmaps,
+    skill development, interview preparation, resume and project improvement.
+
+    Give practical, beginner-friendly and structured answers.
+
+    Previous conversation:
+    {chr(10).join(conversation)}
+
+    Current user message:
+    {data.message}
+
+    Provide a helpful response:
+    """
+
+    result = ask_gemini(prompt)
+
+    save_chat_message(session_id, "assistant", result)
+
+    return {
+        "reply": result,
+        "session_id": session_id
+    }
+
+
+# Get all previous chat sessions
+@router.get("/chat/sessions")
+def get_chat_history():
+    sessions = get_chat_sessions()
+
+    return [
+        {
+            "id": session[0],
+            "title": session[1],
+            "created_at": session[2],
+            "updated_at": session[3]
+        }
+        for session in sessions
+    ]
+
+
+# Get messages from a particular session
+@router.get("/chat/sessions/{session_id}")
+def get_chat_session_messages(session_id: int):
+    messages = get_chat_messages(session_id)
+
+    if not messages:
+        raise HTTPException(
+            status_code=404,
+            detail="Chat session not found or has no messages"
+        )
+
+    return [
+        {
+            "id": message[0],
+            "role": message[1],
+            "content": message[2],
+            "created_at": message[3]
+        }
+        for message in messages
+    ]
+
+
+# Delete a chat session
+@router.delete("/chat/sessions/{session_id}")
+def remove_chat_session(session_id: int):
+    deleted = delete_chat_session(session_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Chat session not found"
+        )
+
+    return {
+        "message": "Chat session deleted successfully"
     }
