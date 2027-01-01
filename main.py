@@ -11,11 +11,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Allow React frontend to communicate with FastAPI
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -24,12 +23,11 @@ app.add_middleware(
 def startup_event():
     create_tables()
 
-@app.get("/")
+@app.get("/api")
 def home():
     return {
         "message": "Welcome to AI Career Assistant!",
         "status": "Running successfully"
     }
 
-# Register career API routes
-app.include_router(career_router)
+app.include_router(career_router, prefix="/api")
